@@ -9,6 +9,7 @@ use Brainbits\FunctionalTestHelpers\Schema\DataBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
+use Throwable;
 
 use function count;
 use function sprintf;
@@ -61,6 +62,8 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
     public function resetSequences(Connection $connection): void
     {
+        $this->disableStatisticsCache($connection);
+
         $tablesWithAutoIncrements = $connection->executeQuery(
             'SELECT `TABLE_NAME` FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = :table AND `AUTO_INCREMENT` > 1',
             ['table' => $connection->getDatabase()],
@@ -143,5 +146,17 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
         }
 
         return $quotedRow;
+    }
+
+    /**
+     * MySQL 8 caches INFORMATION_SCHEMA.TABLES.AUTO_INCREMENT for up to 24 hours, which would skip tables
+     * whose counter was increased since. MariaDB doesn't know the variable and doesn't need it.
+     */
+    private function disableStatisticsCache(Connection $connection): void
+    {
+        try {
+            $connection->executeStatement('SET SESSION information_schema_stats_expiry = 0');
+        } catch (Throwable) {
+        }
     }
 }
