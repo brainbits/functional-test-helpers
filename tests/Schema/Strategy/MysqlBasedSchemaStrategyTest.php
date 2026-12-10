@@ -66,8 +66,6 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
             );
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('quoteIdentifier')
-            ->willReturnCallback($this->platform->quoteIdentifier(...));
         $connection->method('getParams')
             ->willReturn(['driver' => 'pdo_mysql']);
         $connection->method('getDatabasePlatform')
@@ -159,8 +157,6 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
             });
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('quoteIdentifier')
-            ->willReturnCallback($this->platform->quoteIdentifier(...));
         $connection->method('getParams')
             ->willReturn(['driver' => 'pdo_mysql']);
         $connection->method('getDatabasePlatform')
@@ -223,8 +219,6 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
             );
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('quoteIdentifier')
-            ->willReturnCallback($this->platform->quoteIdentifier(...));
         $connection->method('getParams')
             ->willReturn(['driver' => 'pdo_mysql']);
         $connection->method('getDatabasePlatform')
@@ -267,8 +261,6 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
         $queryLog = new ArrayObject();
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('quoteIdentifier')
-            ->willReturnCallback($this->platform->quoteIdentifier(...));
         $connection->method('getParams')
             ->willReturn(['driver' => 'pdo_mysql']);
         $connection->method('getDatabase')
@@ -313,8 +305,6 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
         $queryLog = new ArrayObject();
 
         $connection = $this->createStub(Connection::class);
-        $connection->method('quoteIdentifier')
-            ->willReturnCallback($this->platform->quoteIdentifier(...));
         $connection->method('getParams')
             ->willReturn(['driver' => 'pdo_mysql']);
         $connection->method('getDatabase')
