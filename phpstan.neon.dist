@@ -9,6 +9,12 @@ parameters:
     ignoreErrors:
         - '#Constructor in .* has parameter .* with default value#'
         - '#SchemaBuilder::foo\(\)#'
+        # The replacements need DBAL 4.4 (introspect*(), getObjectName()) or 4.5 (Schema::edit()), while composer.json
+        # still allows DBAL 4.2. Remove once the minimum DBAL version is raised.
+        -
+            identifier: method.deprecated
+            message: '#^Call to deprecated method (listTableNames|listTableForeignKeys|getName|createTable|addColumn)\(\) of class Doctrine\\DBAL\\Schema\\(AbstractSchemaManager|AbstractAsset|Schema|Table)\b#'
+            reportUnmatched: false
     ergebnis:
         noNamedArgument:
             enabled: false
@@ -34,6 +40,7 @@ parameters:
 includes:
     - %rootDir%/../../brainbits/phpstan-rules/rules.neon
     - %rootDir%/../../ergebnis/phpstan-rules/rules.neon
+    - %rootDir%/../../phpstan/phpstan-deprecation-rules/rules.neon
     - %rootDir%/../../phpstan/phpstan-phpunit/extension.neon
     - %rootDir%/../../phpstan/phpstan-phpunit/rules.neon
     - %rootDir%/../../phpstan/phpstan-symfony/extension.neon
