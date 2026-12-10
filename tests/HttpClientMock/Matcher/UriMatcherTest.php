@@ -24,7 +24,7 @@ final class UriMatcherTest extends TestCase
     public function testUriShouldNotContainQueryParameters(): void
     {
         $this->expectException(UriContainsQueryParameters::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIsOrContains(
             'Given uri /query?foo=bar conts query parameters, use queryParam() calls instead.',
         );
 

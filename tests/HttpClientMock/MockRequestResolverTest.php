@@ -20,7 +20,7 @@ final class MockRequestResolverTest extends TestCase
     public function testEmptyCollection(): void
     {
         $this->expectException(NoMatchingMockRequest::class);
-        $this->expectExceptionMessage('No mock request builders given for:
+        $this->expectExceptionMessageIsOrContains('No mock request builders given for:
 GET /query');
 
         $realRequest = $this->createRealRequest('GET', '/query');
@@ -33,7 +33,7 @@ GET /query');
     public function testNoMatchWithMissingKeys(): void
     {
         $this->expectException(NoMatchingMockRequest::class);
-        $this->expectExceptionMessage(<<<'MSG'
+        $this->expectExceptionMessageIsOrContains(<<<'MSG'
             No matching mock request builder found for:
             GET /does-not-match
             
@@ -70,7 +70,7 @@ GET /query');
     {
         // phpcs:disable Generic.Files.LineLength.TooLong
         $this->expectException(NoMatchingMockRequest::class);
-        $this->expectExceptionMessage(<<<'MSG'
+        $this->expectExceptionMessageIsOrContains(<<<'MSG'
             No matching mock request builder found for:
             GET /query?filter=firstname
             accept: text/csv
@@ -117,7 +117,7 @@ GET /query');
     public function testNoMatchWithContent(): void
     {
         $this->expectException(NoMatchingMockRequest::class);
-        $this->expectExceptionMessage(<<<'MSG'
+        $this->expectExceptionMessageIsOrContains(<<<'MSG'
             No matching mock request builder found for:
             GET /query?filter=lastname
             accept: text/plain
@@ -158,7 +158,7 @@ GET /query');
     {
         // phpcs:disable Generic.Files.LineLength.TooLong
         $this->expectException(NoMatchingMockRequest::class);
-        $this->expectExceptionMessage(<<<'MSG'
+        $this->expectExceptionMessageIsOrContains(<<<'MSG'
             No matching mock request builder found for:
             GET /query?filter=lastname
             accept: text/plain

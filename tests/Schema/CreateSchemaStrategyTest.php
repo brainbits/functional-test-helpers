@@ -154,7 +154,9 @@ final class CreateSchemaStrategyTest extends TestCase
     public function testItThrowsException(): void
     {
         $this->expectException(NoSchemaStrategyFound::class);
-        $this->expectExceptionMessage('No apply schema strategy found for connection parameters: {"key":"value"}');
+        $this->expectExceptionMessageIsOrContains(
+            'No apply schema strategy found for connection parameters: {"key":"value"}',
+        );
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
