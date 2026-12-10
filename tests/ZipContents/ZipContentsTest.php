@@ -30,7 +30,7 @@ final class ZipContentsTest extends TestCase
     public function testItNeedsStream(): void
     {
         $this->expectException(InvalidArchive::class);
-        $this->expectExceptionMessage('Valid stream is required, string given');
+        $this->expectExceptionMessageIsOrContains('Valid stream is required, string given');
 
         $zipContents = new ZipContents();
         $zipContents->readStream('foo', filesize(self::FILE)); // @phpstan-ignore-line
@@ -39,7 +39,7 @@ final class ZipContentsTest extends TestCase
     public function testItNeedsSize(): void
     {
         $this->expectException(InvalidArchive::class);
-        $this->expectExceptionMessage('ZIPs with size zero are not supported');
+        $this->expectExceptionMessageIsOrContains('ZIPs with size zero are not supported');
 
         $zipContents = new ZipContents();
         $zipContents->readStream(fopen(self::FILE, 'rb+'), 0);

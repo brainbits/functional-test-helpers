@@ -62,7 +62,7 @@ final class RequestBuilderTest extends TestCase
     public function testInvalidUriParamThrowsException(): void
     {
         $this->expectException(InvalidRequest::class);
-        $this->expectExceptionMessage('foo');
+        $this->expectExceptionMessageIsOrContains('foo');
 
         $this->createRequestBuilder('GET', '/users/{id}/expand/{expand}')
             ->uriParam('foo', 123);
@@ -304,7 +304,7 @@ final class RequestBuilderTest extends TestCase
     public function testInvalidFilesThrowsException(): void
     {
         $this->expectException(InvalidRequest::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIsOrContains(
             'Parameter 2 of file() needs to be either an array of UploadedFiles, or a single UploadedFile',
         );
 
