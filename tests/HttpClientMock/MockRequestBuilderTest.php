@@ -135,7 +135,7 @@ final class MockRequestBuilderTest extends TestCase
     public function testXmlWithInvalidXmlThrowsException(): void
     {
         $this->expectException(InvalidMockRequest::class);
-        $this->expectExceptionMessage('No valid xml: foo');
+        $this->expectExceptionMessageIsOrContains('No valid xml: foo');
 
         $mockRequestBuilder = new MockRequestBuilder();
         $mockRequestBuilder->xml('foo');
@@ -328,7 +328,7 @@ final class MockRequestBuilderTest extends TestCase
     public function testEmptyResponsesThrowsException(): void
     {
         $this->expectException(NoResponseMock::class);
-        $this->expectExceptionMessage('No response configured for:');
+        $this->expectExceptionMessageIsOrContains('No response configured for:');
 
         $mockRequestBuilder = new MockRequestBuilder();
 
@@ -338,7 +338,7 @@ final class MockRequestBuilderTest extends TestCase
     public function testNoNextResponseThrowsException(): void
     {
         $this->expectException(NoResponseMock::class);
-        $this->expectExceptionMessage('All responses have already been processed for:');
+        $this->expectExceptionMessageIsOrContains('All responses have already been processed for:');
 
         $mockRequestBuilder = (new MockRequestBuilder())
             ->willRespond(new MockResponseBuilder());
@@ -350,7 +350,7 @@ final class MockRequestBuilderTest extends TestCase
     public function testAddAfterAddAlwaysThrowsException(): void
     {
         $this->expectException(AddMockResponseFailed::class);
-        $this->expectExceptionMessage('Single response already added, add not possible for:');
+        $this->expectExceptionMessageIsOrContains('Single response already added, add not possible for:');
 
         $mockRequestBuilder = (new MockRequestBuilder())
             ->willAlwaysRespond(new MockResponseBuilder())
@@ -360,7 +360,7 @@ final class MockRequestBuilderTest extends TestCase
     public function testAddAlwaysAfterAddThrowsException(): void
     {
         $this->expectException(AddMockResponseFailed::class);
-        $this->expectExceptionMessage('Response already added, add always not possible for:');
+        $this->expectExceptionMessageIsOrContains('Response already added, add always not possible for:');
 
         $mockRequestBuilder = (new MockRequestBuilder())
             ->willRespond(new MockResponseBuilder())
