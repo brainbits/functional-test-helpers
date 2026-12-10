@@ -72,9 +72,11 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
         StaticDriver::rollBack();
 
+        $platform = $connection->getDatabasePlatform();
+
         foreach ($tablesWithAutoIncrements as $table) {
             $connection->executeStatement(
-                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $connection->quoteIdentifier($table)),
+                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier($table)),
             );
         }
 

@@ -65,7 +65,7 @@ final class MysqlBasedSchemaStrategy implements SchemaStrategy
 
             foreach ($tablesWithRows as $table) {
                 $connection->executeStatement(
-                    sprintf('DELETE FROM %s', $connection->quoteIdentifier($table)),
+                    sprintf('DELETE FROM %s', $connection->getDatabasePlatform()->quoteSingleIdentifier($table)),
                 );
             }
         } finally {
@@ -80,9 +80,11 @@ final class MysqlBasedSchemaStrategy implements SchemaStrategy
             ['table' => $connection->getDatabase()],
         )->fetchFirstColumn();
 
+        $platform = $connection->getDatabasePlatform();
+
         foreach ($tablesWithAutoIncrements as $table) {
             $connection->executeStatement(
-                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $connection->quoteIdentifier($table)),
+                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier($table)),
             );
         }
     }
