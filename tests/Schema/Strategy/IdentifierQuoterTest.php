@@ -25,7 +25,10 @@ final class IdentifierQuoterTest extends TestCase
         yield 'square brackets' => [new SQLitePlatform(), '[Foo Bar$Baz]', '"Foo Bar$Baz"'];
         yield 'double quotes' => [new SQLitePlatform(), '"foo"', '"foo"'];
         yield 'backticks, mysql' => [new MySQLPlatform(), '`foo`', '`foo`'];
+        yield 'double quotes, mysql' => [new MySQLPlatform(), '"order"', '`order`'];
+        yield 'backticks, sqlite' => [new SQLitePlatform(), '`order`', '"order"'];
         yield 'qualified' => [new SQLitePlatform(), 'foo.bar', '"foo"."bar"'];
+        yield 'qualified, one part quoted' => [new MySQLPlatform(), 'db."order"', '`db`.`order`'];
         yield 'qualified, brackets' => [new MySQLPlatform(), '[foo].[bar]', '`foo`.`bar`'];
     }
 
