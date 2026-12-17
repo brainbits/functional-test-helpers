@@ -15,6 +15,7 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
+use function md5;
 use function md5_file;
 use function sys_get_temp_dir;
 
@@ -33,8 +34,11 @@ final class TestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        // a changed kernel (e.g. a new route) must not use the cached container and router of an older version
-        return sys_get_temp_dir() . '/functional-test-helpers/request-kernel/cache-' . md5_file(__FILE__);
+        // a changed kernel (e.g. a new route), another Symfony version or another checkout must not use a container and
+        // router that were cached before
+        $key = md5(md5_file(__FILE__) . Kernel::VERSION . __DIR__);
+
+        return sys_get_temp_dir() . '/functional-test-helpers/request-kernel/cache-' . $key;
     }
 
     public function getLogDir(): string
