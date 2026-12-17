@@ -82,7 +82,7 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
         foreach ($tablesWithAutoIncrements as $table) {
             $connection->executeStatement(
-                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier($table)),
+                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier((string) $table)),
             );
         }
 
@@ -111,17 +111,16 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
     /** @param list<string> $tableNames */
     private function dropTables(array $tableNames, Connection $connection): void
     {
-        $schemaManager = $connection->createSchemaManager();
+        $platform = $connection->getDatabasePlatform();
 
         try {
+            // with foreign key checks disabled, tables can be dropped in any order without dropping the keys first
             $connection->executeStatement('SET foreign_key_checks = 0');
 
             foreach ($tableNames as $tableName) {
-                foreach ($schemaManager->listTableForeignKeys($tableName) as $foreignKey) {
-                    $schemaManager->dropForeignKey($foreignKey->getName(), $tableName);
-                }
-
-                $schemaManager->dropTable($tableName);
+                $connection->executeStatement(
+                    sprintf('DROP TABLE %s', $platform->quoteSingleIdentifier((string) $tableName)),
+                );
             }
         } finally {
             $connection->executeStatement('SET foreign_key_checks = 1');
