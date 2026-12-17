@@ -16,7 +16,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-use function array_keys;
 use function dirname;
 use function sys_get_temp_dir;
 use function uniqid;
@@ -53,7 +52,7 @@ final class SqliteApplyDataTest extends TestCase
             $strategy->applySchema($this->schemaBuilder(['id']), $connection);
             $strategy->applySchema($this->schemaBuilder(['id', 'name']), $connection);
 
-            $columns = array_keys($connection->createSchemaManager()->listTableColumns('item'));
+            $columns = $connection->fetchFirstColumn("SELECT name FROM pragma_table_info('item')");
             $this->assertSame(['id', 'name'], $columns);
         } finally {
             $connection->close();
