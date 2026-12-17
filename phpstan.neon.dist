@@ -8,12 +8,18 @@ parameters:
         - src/HttpClientMock/CallbackHandler.php # needed because of unknown classes when installed with monolog 2.x
     ignoreErrors:
         - '#SchemaBuilder::foo\(\)#'
-        # The replacements need DBAL 4.4 (introspect*(), getObjectName()) or 4.5 (Schema::edit()), while composer.json
-        # still allows DBAL 4.2. Remove once the minimum DBAL version is raised.
+        # The replacements need DBAL 4.3 (getObjectName()), 4.4 (introspectTableNames()) or 4.5 (Schema::edit()), while
+        # composer.json still allows DBAL 4.2. Remove once the minimum DBAL version is raised.
         -
             identifier: method.deprecated
-            message: '#^Call to deprecated method (listTableNames|listTableForeignKeys|getName|createTable|addColumn)\(\) of class Doctrine\\DBAL\\Schema\\(AbstractSchemaManager|AbstractAsset|Schema|Table)\b#'
+            message: '#^Call to deprecated method (listTableNames|getName|createTable|addColumn)\(\) of class Doctrine\\DBAL\\Schema\\(AbstractSchemaManager|AbstractAsset|Schema|Table)\b#'
             reportUnmatched: false
+        # findUser() is an optional, deprecated hook. RequestTrait is used by two test classes, so phpstan reports
+        # this "in context of" each class, and an inline ignore comment in the trait does not apply there.
+        -
+            identifier: function.impossibleType
+            path: src/Request/RequestTrait.php
+            count: 2
     ergebnis:
         noConstructorParameterWithDefaultValue:
             enabled: false
@@ -39,6 +45,8 @@ parameters:
                 - Monolog\Handler\AbstractProcessingHandler
                 - PHPUnit\Framework\Constraint\Constraint
                 - RuntimeException
+                - Symfony\Bundle\FrameworkBundle\Test\WebTestCase
+                - Symfony\Component\HttpKernel\Kernel
 
 includes:
     - %rootDir%/../../brainbits/phpstan-rules/rules.neon

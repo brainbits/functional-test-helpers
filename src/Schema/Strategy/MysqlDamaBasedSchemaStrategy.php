@@ -9,6 +9,7 @@ use Brainbits\FunctionalTestHelpers\Schema\DataBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
+use Throwable;
 
 use function count;
 use function sprintf;
@@ -35,15 +36,18 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
         StaticDriver::rollBack();
 
+        $statements = $schemaBuilder->getSchema()->toSql($platform);
+        $isConflicting = SchemaStatements::hasConflictingTables(self::$executedStatements->getArrayCopy(), $statements);
+
         if (count($existingTables) > 0) {
-            if (count(self::$executedStatements) === 0) {
+            if (count(self::$executedStatements) === 0 || $isConflicting) {
                 $this->dropTables($existingTables, $connection);
 
                 self::$executedStatements = new ArrayObject();
             }
         }
 
-        foreach ($schemaBuilder->getSchema()->toSql($platform) as $sql) {
+        foreach ($statements as $sql) {
             if (self::$executedStatements->offsetExists($sql)) {
                 continue;
             }
@@ -61,6 +65,8 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
     public function resetSequences(Connection $connection): void
     {
+        $this->disableStatisticsCache($connection);
+
         $tablesWithAutoIncrements = $connection->executeQuery(
             'SELECT `TABLE_NAME` FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = :table AND `AUTO_INCREMENT` > 1',
             ['table' => $connection->getDatabase()],
@@ -76,7 +82,7 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 
         foreach ($tablesWithAutoIncrements as $table) {
             $connection->executeStatement(
-                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier($table)),
+                sprintf('ALTER TABLE %s AUTO_INCREMENT = 1', $platform->quoteSingleIdentifier((string) $table)),
             );
         }
 
@@ -105,17 +111,16 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
     /** @param list<string> $tableNames */
     private function dropTables(array $tableNames, Connection $connection): void
     {
-        $schemaManager = $connection->createSchemaManager();
+        $platform = $connection->getDatabasePlatform();
 
         try {
+            // with foreign key checks disabled, tables can be dropped in any order without dropping the keys first
             $connection->executeStatement('SET foreign_key_checks = 0');
 
             foreach ($tableNames as $tableName) {
-                foreach ($schemaManager->listTableForeignKeys($tableName) as $foreignKey) {
-                    $schemaManager->dropForeignKey($foreignKey->getName(), $tableName);
-                }
-
-                $schemaManager->dropTable($tableName);
+                $connection->executeStatement(
+                    sprintf('DROP TABLE %s', $platform->quoteSingleIdentifier((string) $tableName)),
+                );
             }
         } finally {
             $connection->executeStatement('SET foreign_key_checks = 1');
@@ -143,5 +148,17 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
         }
 
         return $quotedRow;
+    }
+
+    /**
+     * MySQL 8 caches INFORMATION_SCHEMA.TABLES.AUTO_INCREMENT for up to 24 hours, which would skip tables
+     * whose counter was increased since. MariaDB doesn't know the variable and doesn't need it.
+     */
+    private function disableStatisticsCache(Connection $connection): void
+    {
+        try {
+            $connection->executeStatement('SET SESSION information_schema_stats_expiry = 0');
+        } catch (Throwable) {
+        }
     }
 }
