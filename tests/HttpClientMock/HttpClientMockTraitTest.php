@@ -245,7 +245,7 @@ final class HttpClientMockTraitTest extends TestCase
         }
 
         $this->expectException(AssertionFailedError::class);
-        $this->expectExceptionMessage('Mock request "never" was expected to be called 0 times');
+        $this->expectExceptionMessageIsOrContains('Mock request "never" was expected to be called 0 times');
 
         $this->assertNoFailedMockRequests();
     }
@@ -268,7 +268,9 @@ final class HttpClientMockTraitTest extends TestCase
         }
 
         $this->expectException(AssertionFailedError::class);
-        $this->expectExceptionMessage('Mock request "once" was expected to be called 1 times, but was called 2 times.');
+        $this->expectExceptionMessageIsOrContains(
+            'Mock request "once" was expected to be called 1 times, but was called 2 times.',
+        );
 
         $this->assertNoFailedMockRequests();
     }
@@ -280,7 +282,7 @@ final class HttpClientMockTraitTest extends TestCase
         $this->mockRequest('GET', '/status')->name('never')->never();
 
         $this->expectException(NoResponseMock::class);
-        $this->expectExceptionMessage('Mock request "never" was expected to be called 0 times');
+        $this->expectExceptionMessageIsOrContains('Mock request "never" was expected to be called 0 times');
 
         try {
             (self::$collection)('GET', '/status', []);
@@ -295,7 +297,7 @@ final class HttpClientMockTraitTest extends TestCase
         $this->mockRequest('GET')->name('never')->queryParam('a', '1')->never();
 
         $this->expectException(NoResponseMock::class);
-        $this->expectExceptionMessage('Mock request "never" was expected to be called 0 times');
+        $this->expectExceptionMessageIsOrContains('Mock request "never" was expected to be called 0 times');
 
         try {
             (self::$collection)('GET', '/x?a=1', ['headers' => ['Accept: application/json']]);
@@ -311,7 +313,9 @@ final class HttpClientMockTraitTest extends TestCase
         (self::$collection)('GET', '/status', []);
 
         $this->expectException(NoResponseMock::class);
-        $this->expectExceptionMessage('Mock request "once" was expected to be called 1 times, but was called 2 times.');
+        $this->expectExceptionMessageIsOrContains(
+            'Mock request "once" was expected to be called 1 times, but was called 2 times.',
+        );
 
         try {
             (self::$collection)('GET', '/status', []);
