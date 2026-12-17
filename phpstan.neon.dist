@@ -7,9 +7,12 @@ parameters:
     excludePaths:
         - src/HttpClientMock/CallbackHandler.php # needed because of unknown classes when installed with monolog 2.x
     ignoreErrors:
-        - '#Constructor in .* has parameter .* with default value#'
         - '#SchemaBuilder::foo\(\)#'
     ergebnis:
+        noConstructorParameterWithDefaultValue:
+            enabled: false
+        noTernary:
+            enabled: false
         noNamedArgument:
             enabled: false
         noAssignByReference:
