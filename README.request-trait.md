@@ -88,8 +88,10 @@ $this->request(
 );
 ```
 
-The token is stored for HTTPS if the request is secure: an `https://` URI, the `HTTPS` server parameter, or a
-relative URI after an HTTPS request.
+The token is stored for HTTPS if the browser sends the request with `https`: an `https://` URI, a relative URI with
+the `HTTPS` server parameter of the request or the client (any value but `''` and `'0'`), or, without the parameter,
+a relative URI after an HTTPS request. A request that is only secure because of a trusted proxy header
+(`X-Forwarded-Proto`) is not recognized.
 
 Token ids that are configured as stateless (`framework.csrf_protection.stateless_token_ids`, e.g. `submit`,
 `authenticate` and `logout` in the Symfony recipe) are not checked against the session. Symfony validates them
