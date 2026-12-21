@@ -96,6 +96,7 @@ final class TestKernel extends Kernel
     {
         $routes->add('dump', '/dump')->controller([self::class, 'dump']);
         $routes->add('csrf', '/csrf')->controller([self::class, 'csrf']);
+        $routes->add('csrf_colon', '/csrf:colon')->controller([self::class, 'csrf']);
         $routes->add('csrf_nested', '/csrf-nested')->controller([self::class, 'csrfNested']);
     }
 }

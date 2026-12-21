@@ -61,6 +61,58 @@ final class RequestTraitKernelTest extends WebTestCase
         $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
     }
 
+    public function testCsrfTokenForHttpUriWithHttpsClient(): void
+    {
+        self::getRequestClient()->setServerParameter('HTTPS', 'on');
+
+        $response = $this->request($this->build('POST', 'http://localhost/csrf')->csrfToken('form'));
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testCsrfTokenForHttpsUriWithoutHttpsServerParameter(): void
+    {
+        $response = $this->request(
+            $this->build('POST', 'https://localhost/csrf')->server('HTTPS', '0')->csrfToken('form'),
+        );
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testCsrfTokenForRelativeUriWithHttpsServerParameterOff(): void
+    {
+        // the browser tests the parameter for truthiness, so it sends this request with https
+        $response = $this->request($this->build('POST', '/csrf')->server('HTTPS', 'off')->csrfToken('form'));
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testCsrfTokenForRelativeUriWithHttpsClient(): void
+    {
+        self::getRequestClient()->setServerParameter('HTTPS', 'on');
+
+        $response = $this->request($this->build('POST', '/csrf')->csrfToken('form'));
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testCsrfTokenForRelativeUriWithHttpsServerParameterAfterHttpRequest(): void
+    {
+        $this->request($this->build('GET', 'http://localhost/dump'));
+
+        $response = $this->request($this->build('POST', '/csrf')->server('HTTPS', 'on')->csrfToken('form'));
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testCsrfTokenForRelativeUriWithColonIgnoresHttpsServerParameter(): void
+    {
+        // the browser skips the parameter for a URI that parse_url() gives a scheme
+        $response = $this->request($this->build('POST', 'csrf:colon')->server('HTTPS', 'on')->csrfToken('form'));
+
+        $this->assertSame(['valid' => true], json_decode((string) $response->getContent(), true));
+    }
+
     public function testCsrfTokenInNestedField(): void
     {
         $response = $this->request(

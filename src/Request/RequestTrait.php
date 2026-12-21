@@ -17,11 +17,14 @@ use function assert;
 use function bin2hex;
 use function method_exists;
 use function parse_str;
+use function parse_url;
 use function random_bytes;
 use function sprintf;
 use function str_starts_with;
 use function strtolower;
 use function urlencode;
+
+use const PHP_URL_SCHEME;
 
 /** @mixin TestCase */
 trait RequestTrait
@@ -199,24 +202,35 @@ trait RequestTrait
     }
 
     /**
-     * Same rules as the browser: the HTTPS server parameter wins, otherwise the scheme of the absolute URI.
-     * A relative URI is resolved against the current page of the history, or http://localhost.
+     * Same rules as AbstractBrowser::request(): the scheme of an absolute URI decides. For a URI without a scheme
+     * it is the HTTPS server parameter, tested for truthiness like the browser does (so 'off' is secure). Otherwise
+     * the URI is resolved against the current page of the history, or the default URI of the client.
      *
      * @param AbstractBrowser<covariant object, covariant object> $client
      */
     private static function isSecureRequest(AbstractBrowser $client, RequestBuilder $requestBuilder): bool
     {
-        $https = $requestBuilder->getServer()['HTTPS'] ?? $client->getServerParameter('HTTPS', null);
-        if ($https !== null) {
-            return $https !== false && $https !== '' && $https !== '0' && strtolower((string) $https) !== 'off';
+        $uri = strtolower($requestBuilder->getUri());
+        if (str_starts_with($uri, 'https://')) {
+            return true;
         }
 
-        $uri = $requestBuilder->getUri();
-        if (!str_starts_with($uri, 'http://') && !str_starts_with($uri, 'https://')) {
-            $uri = $client->getHistory()->isEmpty() ? 'http://localhost' : $client->getHistory()->current()->getUri();
+        if (str_starts_with($uri, 'http://')) {
+            return false;
         }
 
-        return str_starts_with($uri, 'https://');
+        $clientHttps = $client->getServerParameter('HTTPS', null);
+        $https = $requestBuilder->getServer()['HTTPS'] ?? $clientHttps;
+        if ($https !== null && !parse_url($uri, PHP_URL_SCHEME)) {
+            return (bool) $https;
+        }
+
+        if ($client->getHistory()->isEmpty()) {
+            // the default URI of the browser is https://localhost as soon as the client has the parameter
+            return $clientHttps !== null;
+        }
+
+        return str_starts_with(strtolower($client->getHistory()->current()->getUri()), 'https://');
     }
 
     /** @param array<string, mixed> $sessionValues */
