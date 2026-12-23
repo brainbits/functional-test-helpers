@@ -9,10 +9,16 @@ use Brainbits\FunctionalTestHelpers\Schema\DataBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Throwable;
 
+use function array_map;
 use function count;
 use function sprintf;
+use function trigger_error;
+
+use const E_USER_WARNING;
 
 final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
 {
@@ -32,8 +38,12 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
     {
         $platform = $connection->getDatabasePlatform();
 
-        $existingTables = $connection->createSchemaManager()->listTableNames();
+        $existingTables = array_map(
+            static fn (OptionallyQualifiedName $name): string => $name->getUnqualifiedName()->getValue(),
+            $connection->createSchemaManager()->introspectTableNames(),
+        );
 
+        $this->warnAboutDiscardedWrites($connection);
         StaticDriver::rollBack();
 
         $statements = $schemaBuilder->getSchema()->toSql($platform);
@@ -148,6 +158,41 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
         }
 
         return $quotedRow;
+    }
+
+    /**
+     * DDL statements commit implicitly, so the fixture rolls back the transaction of DAMA first. That discards
+     * what the test wrote before the fixture.
+     *
+     * The locks of the transaction tell whether there is something to discard. INFORMATION_SCHEMA.INNODB_TRX
+     * has the number of modified rows, but answers from a cache that is up to 100 ms old. The check needs
+     * MySQL 8.0.16 and the right to read the performance schema, and is skipped without them. It only sees the
+     * connection of the fixture, while the rollback affects all connections of DAMA.
+     */
+    private function warnAboutDiscardedWrites(Connection $connection): void
+    {
+        if ($connection->getDatabasePlatform() instanceof MariaDBPlatform) {
+            return;
+        }
+
+        try {
+            $locks = (int) $connection->fetchOne(
+                'SELECT COUNT(*) FROM performance_schema.data_locks WHERE THREAD_ID = PS_CURRENT_THREAD_ID()',
+            );
+        } catch (Throwable) {
+            return;
+        }
+
+        if ($locks === 0) {
+            return;
+        }
+
+        trigger_error(
+            'The schema fixture rolled back the transaction of the DAMA DoctrineTestBundle, which held locks.'
+            . ' Rows that were written or locked earlier in this test are gone. Set up the fixture once per test,'
+            . ' before the test writes.',
+            E_USER_WARNING,
+        );
     }
 
     /**

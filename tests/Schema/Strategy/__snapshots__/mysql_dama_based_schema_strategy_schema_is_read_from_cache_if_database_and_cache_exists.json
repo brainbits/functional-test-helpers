@@ -1,6 +1,6 @@
 [
     {
-        "function": "listTableNames()",
+        "function": "introspectTableNames()",
         "parameters": [],
         "result": []
     },
@@ -8,7 +8,7 @@
         "statement": "CREATE TABLE foo (id INT AUTO_INCREMENT NOT NULL, bar VARCHAR(255) NOT NULL)"
     },
     {
-        "function": "listTableNames()",
+        "function": "introspectTableNames()",
         "parameters": [],
         "result": []
     }

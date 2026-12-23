@@ -10,23 +10,31 @@ use Brainbits\FunctionalTestHelpers\Schema\Strategy\IdentifierQuoter;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\MysqlDamaBasedSchemaStrategy;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SchemaStatements;
 use Brainbits\FunctionalTestHelpers\Snapshot\SnapshotTrait;
+use Brainbits\FunctionalTestHelpers\Tests\Schema\Tables;
 use Doctrine\DBAL\Cache\ArrayResult;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 use function array_keys;
 use function array_map;
 use function array_values;
 use function func_get_arg;
 use function func_get_args;
+use function restore_error_handler;
 use function Safe\preg_match;
+use function set_error_handler;
 use function str_starts_with;
+
+use const E_USER_WARNING;
 
 #[CoversClass(MysqlDamaBasedSchemaStrategy::class)]
 #[CoversClass(IdentifierQuoter::class)]
@@ -53,13 +61,13 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
         /** @phpstan-var ArrayObject<string, mixed[]> $queryLog */
         $queryLog = new ArrayObject();
 
-        $this->schemaManager->method('listTableNames')
+        $this->schemaManager->method('introspectTableNames')
             ->willReturnCallback(
                 static function () use ($queryLog) {
                     $result = [];
 
                     $queryLog[] = [
-                        'function' => 'listTableNames()',
+                        'function' => 'introspectTableNames()',
                         'parameters' => func_get_args(),
                         'result' => $result,
                     ];
@@ -111,13 +119,17 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
         $queryLog = new ArrayObject();
 
         $schemaManager->expects($this->once())
-            ->method('listTableNames')
+            ->method('introspectTableNames')
             ->willReturnCallback(static function () use ($queryLog) {
                 $result = ['old_table_1', 'old_table_2'];
 
-                $queryLog[] = ['function' => 'listTableNames()', 'parameters' => func_get_args(), 'result' => $result];
+                $queryLog[] = [
+                    'function' => 'introspectTableNames()',
+                    'parameters' => func_get_args(),
+                    'result' => $result,
+                ];
 
-                return $result;
+                return array_map(OptionallyQualifiedName::unquoted(...), $result);
             });
 
         $connection = $this->createStub(Connection::class);
@@ -167,13 +179,13 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
         /** @phpstan-var ArrayObject<string, mixed[]> $queryLog */
         $queryLog = new ArrayObject();
 
-        $this->schemaManager->method('listTableNames')
+        $this->schemaManager->method('introspectTableNames')
             ->willReturnCallback(
                 static function () use ($queryLog) {
                     $result = [];
 
                     $queryLog[] = [
-                        'function' => 'listTableNames()',
+                        'function' => 'introspectTableNames()',
                         'parameters' => func_get_args(),
                         'result' => $result,
                     ];
@@ -264,6 +276,82 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
         $this->assertMatchesArraySnapshot($queryLog->getArrayCopy());
     }
 
+    public function testApplySchemaWarnsAboutWritesThatTheRollbackDiscards(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willReturn('2');
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('written or locked earlier in this test are gone', $warnings[0]);
+    }
+
+    public function testApplySchemaDoesNotWarnWithoutLocks(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willReturn('0');
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertSame([], $warnings);
+    }
+
+    public function testApplySchemaSkipsTheCheckWithoutAccessToThePerformanceSchema(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willThrowException(new RuntimeException('Access denied'));
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertSame([], $warnings);
+    }
+
+    public function testApplySchemaSkipsTheCheckOnMariaDb(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn(new MariaDBPlatform());
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->expects($this->never())->method('fetchOne');
+
+        $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+        $strategy->applySchema($this->schemaBuilder, $connection);
+    }
+
+    /** @return list<string> */
+    private function collectWarnings(callable $callback): array
+    {
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+
+            return true;
+        }, E_USER_WARNING);
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $warnings;
+    }
+
     private function createSchemaBuilder(): SchemaBuilder
     {
         return new class implements SchemaBuilder {
@@ -286,9 +374,12 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
 
             public function foo(): void
             {
-                $table = $this->schema->createTable('foo');
-                $table->addColumn('id', 'integer', ['autoincrement' => true]);
-                $table->addColumn('bar', 'string', ['length' => 255]);
+                $this->schema = Tables::add(
+                    $this->schema,
+                    'foo',
+                    Tables::column('id', 'integer', autoincrement: true),
+                    Tables::column('bar', 'string', length: 255),
+                );
             }
         };
     }

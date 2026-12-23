@@ -10,11 +10,13 @@ use Brainbits\FunctionalTestHelpers\Schema\Strategy\IdentifierQuoter;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\MysqlBasedSchemaStrategy;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SchemaStatements;
 use Brainbits\FunctionalTestHelpers\Snapshot\SnapshotTrait;
+use Brainbits\FunctionalTestHelpers\Tests\Schema\Tables;
 use Doctrine\DBAL\Cache\ArrayResult;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
@@ -53,13 +55,13 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
         /** @phpstan-var ArrayObject<string, mixed[]> $queryLog */
         $queryLog = new ArrayObject();
 
-        $this->schemaManager->method('listTableNames')
+        $this->schemaManager->method('introspectTableNames')
             ->willReturnCallback(
                 static function () use ($queryLog) {
                     $result = [];
 
                     $queryLog[] = [
-                        'function' => 'listTableNames()',
+                        'function' => 'introspectTableNames()',
                         'parameters' => func_get_args(),
                         'result' => $result,
                     ];
@@ -111,13 +113,17 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
         $queryLog = new ArrayObject();
 
         $schemaManager->expects($this->once())
-            ->method('listTableNames')
+            ->method('introspectTableNames')
             ->willReturnCallback(static function () use ($queryLog) {
                 $result = ['old_table_1', 'old_table_2'];
 
-                $queryLog[] = ['function' => 'listTableNames()', 'parameters' => func_get_args(), 'result' => $result];
+                $queryLog[] = [
+                    'function' => 'introspectTableNames()',
+                    'parameters' => func_get_args(),
+                    'result' => $result,
+                ];
 
-                return $result;
+                return array_map(OptionallyQualifiedName::unquoted(...), $result);
             });
 
         $connection = $this->createStub(Connection::class);
@@ -167,13 +173,13 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
         /** @phpstan-var ArrayObject<string, mixed[]> $queryLog */
         $queryLog = new ArrayObject();
 
-        $this->schemaManager->method('listTableNames')
+        $this->schemaManager->method('introspectTableNames')
             ->willReturnCallback(
                 static function () use ($queryLog) {
                     $result = [];
 
                     $queryLog[] = [
-                        'function' => 'listTableNames()',
+                        'function' => 'introspectTableNames()',
                         'parameters' => func_get_args(),
                         'result' => $result,
                     ];
@@ -330,9 +336,12 @@ final class MysqlBasedSchemaStrategyTest extends TestCase
 
             public function foo(): void
             {
-                $table = $this->schema->createTable('foo');
-                $table->addColumn('id', 'integer', ['autoincrement' => true]);
-                $table->addColumn('bar', 'string', ['length' => 255]);
+                $this->schema = Tables::add(
+                    $this->schema,
+                    'foo',
+                    Tables::column('id', 'integer', autoincrement: true),
+                    Tables::column('bar', 'string', length: 255),
+                );
             }
         };
     }
