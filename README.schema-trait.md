@@ -185,6 +185,13 @@ the one before (other columns, or without one of its indexes or foreign keys), t
 SQLite this also replaces a table that was changed outside of the SchemaBuilder, e.g. by an index a test has added.
 A changed table is kept if SQLite can't drop it, e.g. in a transaction while rows of other tables reference it.
 
+With MySQL and DAMA, set up the fixture before the test writes anything: MySQL commits on schema changes, so the
+fixture rolls back the transaction of DAMA first, and with it everything the test wrote until then. The same happens
+to the rows of a first fixture, if a test sets up a second one. On MySQL 8.0.16 or newer this triggers a PHP warning,
+if the database user may read `performance_schema.data_locks`. The warning is triggered in this library, which is not
+part of your `<source>`, so PHPUnit only shows it with `restrictWarnings="false"`. If `failOnWarning="true"` is set as
+well, it fails the test run.
+
 ## Assertions
 
 ```php

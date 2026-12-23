@@ -13,6 +13,7 @@ use Brainbits\FunctionalTestHelpers\Snapshot\SnapshotTrait;
 use Brainbits\FunctionalTestHelpers\Tests\Schema\Tables;
 use Doctrine\DBAL\Cache\ArrayResult;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
@@ -21,14 +22,19 @@ use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 use function array_keys;
 use function array_map;
 use function array_values;
 use function func_get_arg;
 use function func_get_args;
+use function restore_error_handler;
 use function Safe\preg_match;
+use function set_error_handler;
 use function str_starts_with;
+
+use const E_USER_WARNING;
 
 #[CoversClass(MysqlDamaBasedSchemaStrategy::class)]
 #[CoversClass(IdentifierQuoter::class)]
@@ -268,6 +274,82 @@ final class MysqlDamaBasedSchemaStrategyTest extends TestCase
         $strategy->resetSequences($connection);
 
         $this->assertMatchesArraySnapshot($queryLog->getArrayCopy());
+    }
+
+    public function testApplySchemaWarnsAboutWritesThatTheRollbackDiscards(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willReturn('2');
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('written or locked earlier in this test are gone', $warnings[0]);
+    }
+
+    public function testApplySchemaDoesNotWarnWithoutLocks(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willReturn('0');
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertSame([], $warnings);
+    }
+
+    public function testApplySchemaSkipsTheCheckWithoutAccessToThePerformanceSchema(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->platform);
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->method('fetchOne')->willThrowException(new RuntimeException('Access denied'));
+
+        $warnings = $this->collectWarnings(function () use ($connection): void {
+            $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+            $strategy->applySchema($this->schemaBuilder, $connection);
+        });
+
+        $this->assertSame([], $warnings);
+    }
+
+    public function testApplySchemaSkipsTheCheckOnMariaDb(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn(new MariaDBPlatform());
+        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $connection->expects($this->never())->method('fetchOne');
+
+        $strategy = new MysqlDamaBasedSchemaStrategy(resetExecutedStatements: true);
+        $strategy->applySchema($this->schemaBuilder, $connection);
+    }
+
+    /** @return list<string> */
+    private function collectWarnings(callable $callback): array
+    {
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+
+            return true;
+        }, E_USER_WARNING);
+
+        try {
+            $callback();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $warnings;
     }
 
     private function createSchemaBuilder(): SchemaBuilder
