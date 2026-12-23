@@ -9,21 +9,26 @@ use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\BrowserKit\AbstractBrowser;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\SessionFactoryInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 use function array_replace_recursive;
 use function assert;
 use function bin2hex;
+use function is_string;
 use function method_exists;
 use function parse_str;
 use function parse_url;
 use function random_bytes;
 use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function strtolower;
 use function urlencode;
 
+use const PHP_URL_HOST;
 use const PHP_URL_SCHEME;
 
 /** @mixin TestCase */
@@ -167,7 +172,7 @@ trait RequestTrait
         }
 
         if ($sessionValues) {
-            $this->applySessionValues($sessionValues);
+            $this->applySessionValues($sessionValues, $requestBuilder);
         }
 
         try {
@@ -233,8 +238,33 @@ trait RequestTrait
         return str_starts_with(strtolower($client->getHistory()->current()->getUri()), 'https://');
     }
 
+    /**
+     * Same rules as AbstractBrowser::request(): the host of the URI decides. For a URI without a host it is the
+     * HTTP_HOST server parameter, then the current page of the history, then localhost.
+     *
+     * @param AbstractBrowser<covariant object, covariant object> $client
+     */
+    private static function requestHost(AbstractBrowser $client, RequestBuilder $requestBuilder): string
+    {
+        $host = parse_url($requestBuilder->getUri(), PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            return $host;
+        }
+
+        $httpHost = $requestBuilder->getServer()['HTTP_HOST'] ?? $client->getServerParameter('HTTP_HOST', '');
+        $httpHost = (string) $httpHost;
+        if ($httpHost === '' && !$client->getHistory()->isEmpty()) {
+            $httpHost = $client->getHistory()->current()->getUri();
+        }
+
+        // a host from HTTP_HOST may have a port, one from the history comes with scheme and path
+        $host = parse_url(str_contains($httpHost, '://') ? $httpHost : 'http://' . $httpHost, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? $host : 'localhost';
+    }
+
     /** @param array<string, mixed> $sessionValues */
-    private function applySessionValues(array $sessionValues): void
+    private function applySessionValues(array $sessionValues, RequestBuilder $requestBuilder): void
     {
         $client = self::getRequestClient();
         assert($client instanceof KernelBrowser);
@@ -244,6 +274,33 @@ trait RequestTrait
         $session = $client->getSession();
         if (!$session instanceof SessionInterface) {
             static::fail('Session values need an enabled session, check framework.session in your test configuration.');
+        }
+
+        // the cookie it reused may belong to another host, e.g. one the app has set in an earlier response. The
+        // request would not send it, so the values go to the session of the request's host, or to a new one.
+        $host = self::requestHost($client, $requestBuilder);
+        $uri = sprintf('%s://%s/', self::isSecureRequest($client, $requestBuilder) ? 'https' : 'http', $host);
+        $cookieJar = $client->getCookieJar();
+        $sentSessionId = $cookieJar->allValues($uri)[$session->getName()] ?? null;
+
+        // Without a sent cookie, the host may still have one that this request withholds, e.g. a secure one for an
+        // http request. The values go to its session, because a new cookie would replace it and end that session.
+        $sessionId = $sentSessionId ?? $cookieJar->get($session->getName(), '/', $host)?->getValue();
+
+        if ($sessionId !== $session->getId()) {
+            $sessionFactory = $client->getContainer()->get('session.factory');
+            assert($sessionFactory instanceof SessionFactoryInterface);
+
+            $session = $sessionFactory->createSession();
+            if ($sessionId !== null) {
+                $session->setId($sessionId);
+            }
+
+            $session->start();
+
+            if ($sessionId === null) {
+                $cookieJar->set(new Cookie($session->getName(), $session->getId(), domain: $host));
+            }
         }
 
         foreach ($sessionValues as $key => $value) {

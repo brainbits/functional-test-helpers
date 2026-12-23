@@ -59,6 +59,13 @@ final class TestKernel extends Kernel
         ]);
     }
 
+    public function sessionStart(Request $request): JsonResponse
+    {
+        $request->getSession()->set('started', $request->getHost());
+
+        return new JsonResponse([]);
+    }
+
     public function csrf(Request $request, CsrfTokenManagerInterface $tokenManager): JsonResponse
     {
         $token = new CsrfToken('form', (string) $request->request->get('_token'));
@@ -95,6 +102,7 @@ final class TestKernel extends Kernel
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->add('dump', '/dump')->controller([self::class, 'dump']);
+        $routes->add('session_start', '/session-start')->controller([self::class, 'sessionStart']);
         $routes->add('csrf', '/csrf')->controller([self::class, 'csrf']);
         $routes->add('csrf_colon', '/csrf:colon')->controller([self::class, 'csrf']);
         $routes->add('csrf_nested', '/csrf-nested')->controller([self::class, 'csrfNested']);
