@@ -180,6 +180,11 @@ each come with and without the DAMA doctrine-test-bundle. If the detection doesn
 the `SCHEMA_STRATEGY` environment variable: `sqlite-memory`, `sqlite-file`, `sqlite-file-dama`,
 `mysql` or `mysql-dama`.
 
+The tables are created once and reused by the following tests. If a test class defines a table differently than
+the one before (other columns, or without one of its indexes or foreign keys), the schema is built again. On
+SQLite this also replaces a table that was changed outside of the SchemaBuilder, e.g. by an index a test has added.
+A changed table is kept if SQLite can't drop it, e.g. in a transaction while rows of other tables reference it.
+
 ## Assertions
 
 ```php
