@@ -10,12 +10,14 @@ use Brainbits\FunctionalTestHelpers\Schema\Strategy\SchemaStatements;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SqliteFileBasedSchemaStrategy;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SqliteMemoryBasedSchemaStrategy;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SqliteTables;
+use Brainbits\FunctionalTestHelpers\Tests\Schema\Tables;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
+use function array_map;
 use function dirname;
 use function sys_get_temp_dir;
 use function uniqid;
@@ -38,7 +40,8 @@ final class SqliteApplyDataTest extends TestCase
         $strategy->applySchema($this->schemaBuilder(['id']), $connection);
         $strategy->applySchema($this->schemaBuilder(['id']), $connection);
 
-        $this->assertSame(['item'], $connection->createSchemaManager()->listTableNames());
+        $tables = $connection->fetchFirstColumn("SELECT name FROM sqlite_master WHERE type = 'table'");
+        $this->assertSame(['item'], $tables);
     }
 
     public function testSqliteFileStrategyRebuildsTheDatabaseForChangedTableDefinitions(): void
@@ -63,11 +66,18 @@ final class SqliteApplyDataTest extends TestCase
     /** @param list<string> $columns */
     private function schemaBuilder(array $columns): SchemaBuilder
     {
-        $schema = new Schema();
-        $table = $schema->createTable('item');
-        foreach ($columns as $column) {
-            $table->addColumn($column, $column === 'id' ? 'integer' : 'string', ['notnull' => false]);
-        }
+        $schema = Tables::add(
+            new Schema(),
+            'item',
+            ...array_map(
+                static fn (string $column) => Tables::column(
+                    $column,
+                    $column === 'id' ? 'integer' : 'string',
+                    notNull: false,
+                ),
+                $columns,
+            ),
+        );
 
         $schemaBuilder = $this->createStub(SchemaBuilder::class);
         $schemaBuilder->method('getSchema')->willReturn($schema);

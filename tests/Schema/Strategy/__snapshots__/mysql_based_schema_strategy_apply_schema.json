@@ -1,6 +1,6 @@
 [
     {
-        "function": "listTableNames()",
+        "function": "introspectTableNames()",
         "parameters": [],
         "result": []
     },

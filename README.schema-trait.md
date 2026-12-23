@@ -4,11 +4,16 @@
 
 To use the schema helper, provide a SchemaBuilder and a DataBuilder implementation, which will handle schema and data creation, and use it in a custom FunctionalTestCase.
 
+The schema trait needs `doctrine/dbal` 4.5 or newer.
+
 ```php
 // MySchemaBuilder.php
 
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Table;
 
 final class MySchemaBuilder implements SchemaBuilder
 {
@@ -30,13 +35,22 @@ final class MySchemaBuilder implements SchemaBuilder
             return $this;
         }
 
-        $table = $this->schema->createTable('user');
-        $table->addColumn('id', 'integer');
-        $table->addColumn('username', 'string');
-        $table->addColumn('email', 'string');
-        $table->addColumn('roles', 'string');
-
-        $table->setPrimaryKey(['id']);
+        $this->schema = $this->schema->edit()
+            ->addTable(
+                Table::editor()
+                    ->setUnquotedName('user')
+                    ->setColumns(
+                        Column::editor()->setUnquotedName('id')->setTypeName('integer')->create(),
+                        Column::editor()->setUnquotedName('username')->setTypeName('string')->setLength(255)->create(),
+                        Column::editor()->setUnquotedName('email')->setTypeName('string')->setLength(255)->create(),
+                        Column::editor()->setUnquotedName('roles')->setTypeName('string')->setLength(255)->create(),
+                    )
+                    ->addPrimaryKeyConstraint(
+                        PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create(),
+                    )
+                    ->create(),
+            )
+            ->create();
 
         return $this;
     }

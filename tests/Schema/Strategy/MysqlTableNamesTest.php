@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,7 +76,7 @@ final class MysqlTableNamesTest extends TestCase
     private function connection(ArrayObject $statements): Connection
     {
         $schemaManager = $this->createStub(MySQLSchemaManager::class);
-        $schemaManager->method('listTableNames')->willReturn([self::TABLE]);
+        $schemaManager->method('introspectTableNames')->willReturn([OptionallyQualifiedName::quoted(self::TABLE)]);
 
         $result = $this->createStub(Result::class);
         $result->method('fetchFirstColumn')->willReturn([self::TABLE]);

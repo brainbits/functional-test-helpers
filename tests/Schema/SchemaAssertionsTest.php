@@ -18,13 +18,15 @@ final class SchemaAssertionsTest extends TestCase
 
     protected function setUp(): void
     {
-        $schema = new Schema();
-        $table = $schema->createTable('user');
-        $table->addColumn('id', 'integer');
-        $table->addColumn('name', 'string', ['length' => 255]);
-        $table->addColumn('deleted_at', 'string', ['length' => 255, 'notnull' => false]);
-        $table->addColumn('active', 'boolean');
-        $table->addColumn('token', 'binary', ['length' => 16, 'notnull' => false]);
+        $schema = Tables::add(
+            new Schema(),
+            'user',
+            Tables::column('id', 'integer'),
+            Tables::column('name', 'string', length: 255),
+            Tables::column('deleted_at', 'string', length: 255, notNull: false),
+            Tables::column('active', 'boolean'),
+            Tables::column('token', 'binary', length: 16, notNull: false),
+        );
 
         $schemaBuilder = $this->createStub(SchemaBuilder::class);
         $schemaBuilder->method('getSchema')->willReturn($schema);

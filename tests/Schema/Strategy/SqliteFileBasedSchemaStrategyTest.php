@@ -7,6 +7,7 @@ namespace Brainbits\FunctionalTestHelpers\Tests\Schema\Strategy;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SchemaStatements;
 use Brainbits\FunctionalTestHelpers\Schema\Strategy\SqliteFileBasedSchemaStrategy;
+use Brainbits\FunctionalTestHelpers\Tests\Schema\Tables;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
@@ -145,8 +146,7 @@ final class SqliteFileBasedSchemaStrategyTest extends TestCase
 
             public function foo(): void
             {
-                $table = $this->schema->createTable('foo');
-                $table->addColumn('bar', 'string', ['length' => 255]);
+                $this->schema = Tables::add($this->schema, 'foo', Tables::column('bar', 'string', length: 255));
             }
         };
     }

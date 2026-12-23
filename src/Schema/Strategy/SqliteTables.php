@@ -28,7 +28,8 @@ final class SqliteTables
         ));
 
         foreach ($schemaBuilder->getSchema()->getTables() as $table) {
-            if (array_key_exists(strtolower($table->getName()), $existingTables)) {
+            $name = strtolower($table->getObjectName()->getUnqualifiedName()->getValue());
+            if (array_key_exists($name, $existingTables)) {
                 continue;
             }
 

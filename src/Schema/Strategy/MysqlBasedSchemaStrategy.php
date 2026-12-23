@@ -8,8 +8,10 @@ use ArrayObject;
 use Brainbits\FunctionalTestHelpers\Schema\DataBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Throwable;
 
+use function array_map;
 use function count;
 use function sprintf;
 
@@ -31,7 +33,10 @@ final class MysqlBasedSchemaStrategy implements SchemaStrategy
     {
         $platform = $connection->getDatabasePlatform();
 
-        $existingTables = $connection->createSchemaManager()->listTableNames();
+        $existingTables = array_map(
+            static fn (OptionallyQualifiedName $name): string => $name->getUnqualifiedName()->getValue(),
+            $connection->createSchemaManager()->introspectTableNames(),
+        );
 
         $statements = $schemaBuilder->getSchema()->toSql($platform);
         $isConflicting = SchemaStatements::hasConflictingTables(self::$executedStatements->getArrayCopy(), $statements);

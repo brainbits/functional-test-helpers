@@ -9,8 +9,10 @@ use Brainbits\FunctionalTestHelpers\Schema\DataBuilder;
 use Brainbits\FunctionalTestHelpers\Schema\SchemaBuilder;
 use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Throwable;
 
+use function array_map;
 use function count;
 use function sprintf;
 
@@ -32,7 +34,10 @@ final class MysqlDamaBasedSchemaStrategy implements SchemaStrategy
     {
         $platform = $connection->getDatabasePlatform();
 
-        $existingTables = $connection->createSchemaManager()->listTableNames();
+        $existingTables = array_map(
+            static fn (OptionallyQualifiedName $name): string => $name->getUnqualifiedName()->getValue(),
+            $connection->createSchemaManager()->introspectTableNames(),
+        );
 
         StaticDriver::rollBack();
 
